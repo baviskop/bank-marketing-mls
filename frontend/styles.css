@@ -1,5 +1,3 @@
-/* Institutional Fintech Polish & Custom Components */
-
 :root {
   --navy: #0f172a;
   --slate: #475569;
@@ -21,7 +19,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth tab transitions */
 .tab-panel {
   animation: fadeSlide 0.18s ease-out;
 }
@@ -37,7 +34,6 @@ body {
   }
 }
 
-/* Active navigation tab */
 .nav-tab {
   position: relative;
   transition: color 0.15s ease, background-color 0.15s ease;
@@ -59,7 +55,6 @@ body {
   border-radius: 2px 2px 0 0;
 }
 
-/* Semicircular SVG Probability Gauge */
 .gauge-track {
   fill: none;
   stroke: #e2e8f0;
@@ -74,7 +69,6 @@ body {
   transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
 }
 
-/* Range slider styling */
 input[type="range"].fintech-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -102,7 +96,6 @@ input[type="range"].fintech-slider::-webkit-slider-thumb:hover {
   transform: scale(1.12);
 }
 
-/* Clean sticky table scroll container */
 .table-scroll {
   max-height: 490px;
   overflow: auto;
@@ -118,13 +111,11 @@ input[type="range"].fintech-slider::-webkit-slider-thumb:hover {
   box-shadow: inset 0 -1px 0 #e2e8f0;
 }
 
-/* Drag and drop highlight */
 .dropzone-active {
   border-color: #0d9488 !important;
   background-color: #f0fdfa !important;
 }
 
-/* Lightbox modal for PNG figures */
 .figure-card img {
   transition: transform 0.2s ease;
 }

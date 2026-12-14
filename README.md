@@ -5,7 +5,7 @@ End-to-end applied machine learning system for **pre-call term-deposit subscript
 ## Key Applied ML Highlights
 - **Strict Zero-Leakage Guarantee:** Drops post-call `duration` unconditionally before feature engineering (`duration` alone has a univariate ROC-AUC of `0.8184`), enforces rejection inside `DomainFeatureEngineer` (`ValueError`) and JSON inference (`HTTP 422`), and auto-strips `duration` with a warning on uploaded CSV batches.
 - **Domain-Aware Preprocessing (`src/features.py`):** Deduplicates `12` exact duplicate rows (`41,188 -> 41,176`), engineers `pdays == 999` sentinel signals (`was_previously_contacted`, `has_prior_campaign`, `pdays_recency_score`, `pdays_bin`), retains `"unknown"` categories explicitly, and encapsulates all transforms inside a Scikit-Learn `Pipeline` fit strictly on training folds.
-- **Calibrated Model Selection (`src/train.py`):** 5-fold Stratified CV benchmark across 6 models (linear, bagging, gradient boosting); selects **`LightGBM` + `sigmoid` (Platt) calibration** (nested CV Brier `0.07693`, Holdout Test **PR-AUC `0.4907`**, **ROC-AUC `0.8126`**, **Brier `0.0751`**, **Top-20% Lift `3.34x`** capturing **66.8%** of all subscribers).
+- **Calibrated Model Selection (`src/train.py`):** 5-fold Stratified CV benchmark across 4 models (linear, bagging, gradient boosting); selects **`LightGBM` + `sigmoid` (Platt) calibration** (nested CV Brier `0.07693`, Holdout Test **PR-AUC `0.4907`**, **ROC-AUC `0.8126`**, **Brier `0.0751`**, **Top-20% Lift `3.34x`** capturing **66.8%** of all subscribers).
 - **Business-Aligned ROI Optimization (`src/evaluate.py`):** Under default economics (`$5`/call, `$120`/subscription), model-guided targeting lifts campaign ROI from `170.4%` to `342.0%` (`+$3,080` net uplift on the 8,236-row holdout set while saving `48.0%` of outbound calls). Under tighter margins (`$12`/call, `$100`/subscription), it turns a `-$6,032` loss into `+$42,608` net profit.
 - **Zero-Build Full-Stack Launch (`api/` + `frontend/`):** Single Uvicorn command serves the FastAPI backend, Swagger `/docs`, diagnostic figures, and a 4-tab Fintech Decision Support Dashboard.
 
@@ -84,3 +84,29 @@ pytest -v
 | `GET /api/v1/sample-csv` | Download 60-lead demo CSV batch |
 
 See [reports/applied_ml_report.md](reports/applied_ml_report.md) for the full technical audit, macroeconomic VIF analysis, calibration study, SHAP interpretation, and chronological out-of-time robustness diagnostic.
+
+
+  [data/raw/bank-additional-full.csv]
+                  │
+                  ▼
+     1. GIAI ĐOẠN HUẤN LUYỆN (Offline)
+     config.py ──► data_loader.py ──► features.py ──► train.py
+                                                        │
+                                                        ▼ (xuất ra artifacts/)
+                                              model_pipeline.joblib
+                                              model_metadata.json
+                                              eval_summary.json
+                                              sample_batch.csv
+                                                        │
+                                                        ▼
+     2. GIAI ĐOẠN ĐÁNH GIÁ & BÁO CÁO (Offline)
+     evaluate.py ──► đọc artifacts/ & data/ ──► cập nhật eval_summary.json
+                                                xuất biểu đồ (reports/figures/*.png)
+                                                xuất báo cáo (reports/applied_ml_report.md)
+                                                        │
+                                                        ▼
+     3. GIAI ĐOẠN PHỤC VỤ / PRODUCTION (Online)
+     frontend/ (index.html, app.js, styles.css)
+         ▲  │ (HTTP JSON / CSV)
+         │  ▼
+     api/main.py (+ api/schemas.py) ──► src/inference.py ──► đọc model_pipeline.joblib

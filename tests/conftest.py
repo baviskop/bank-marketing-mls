@@ -1,5 +1,3 @@
-"""Pytest configuration ensuring project root is importable when invoking `pytest` directly."""
-
 from __future__ import annotations
 
 import sys

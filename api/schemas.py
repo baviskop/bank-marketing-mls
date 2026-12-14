@@ -1,5 +1,3 @@
-"""Strict Pydantic v2 request and response schemas with leakage protection."""
-
 from __future__ import annotations
 
 from typing import Any, Literal, Optional
@@ -41,7 +39,6 @@ POutcomeLiteral = Literal["failure", "nonexistent", "success"]
 
 
 class CustomerFeatures(BaseModel):
-    """Strict 19-feature pre-call customer schema. Rejects post-call `duration` leakage."""
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -137,12 +134,10 @@ class CustomerFeatures(BaseModel):
         return data
 
     def to_raw_dict(self) -> dict[str, Any]:
-        """Serialize with exact dataset column names (`emp.var.rate`, `nr.employed`, etc.)."""
         return self.model_dump(by_alias=True)
 
 
 class SinglePredictRequest(BaseModel):
-    """Single customer prediction request with optional ROI/threshold overrides."""
 
     model_config = ConfigDict(extra="forbid")
 

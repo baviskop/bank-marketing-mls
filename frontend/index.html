@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body class="min-h-screen flex flex-col">
-  <!-- Institutional Top Bar -->
   <header class="bg-slate-900 text-white border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
@@ -43,7 +42,6 @@
       </div>
     </div>
 
-    <!-- Navigation Tabs -->
     <div class="bg-white border-b border-slate-200">
       <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto gap-1" aria-label="Dashboard tabs">
         <button data-tab="overview" class="nav-tab active px-4 py-3.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap">
@@ -62,11 +60,8 @@
     </div>
   </header>
 
-  <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <!-- ==================== TAB 1: OVERVIEW ==================== -->
     <section id="tab-overview" class="tab-panel space-y-6">
-      <!-- Executive KPI Row -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
           <div class="text-xs font-medium uppercase tracking-wider text-slate-500">Test PR-AUC</div>
@@ -95,7 +90,6 @@
         </div>
       </div>
 
-      <!-- Data Integrity Banner -->
       <div class="bg-slate-900 text-slate-100 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
           <div class="text-xs uppercase tracking-wider font-semibold text-teal-300">Applied ML Integrity Controls</div>
@@ -111,7 +105,6 @@
         </button>
       </div>
 
-      <!-- CV Benchmark & Decile Lift Tables -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div class="xl:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -162,7 +155,6 @@
         </div>
       </div>
 
-      <!-- Evaluation & SHAP Figure Gallery -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -180,9 +172,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2: SINGLE SCORER ==================== -->
     <section id="tab-single" class="tab-panel hidden space-y-6">
-      <!-- Preset Persona Bar -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-semibold text-slate-900">Customer Intake &amp; Live Scoring</h2>
@@ -192,9 +182,7 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Input Form -->
         <form id="single-scorer-form" class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-5">
-          <!-- Demographics -->
           <div>
             <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3 pb-1.5 border-b border-slate-100">
               1. Customer Profile
@@ -231,7 +219,6 @@
             </div>
           </div>
 
-          <!-- Campaign & History -->
           <div>
             <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3 pb-1.5 border-b border-slate-100">
               2. Campaign &amp; Prior Contact History
@@ -271,7 +258,6 @@
             </div>
           </div>
 
-          <!-- Macroeconomic Indicators -->
           <div>
             <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3 pb-1.5 border-b border-slate-100">
               3. Macroeconomic Environment
@@ -300,7 +286,6 @@
             </div>
           </div>
 
-          <!-- Economics & Submit -->
           <div class="pt-2 border-t border-slate-100 flex flex-wrap items-end justify-between gap-3">
             <div class="flex flex-wrap gap-3">
               <div>
@@ -323,7 +308,6 @@
           <div id="single-error" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
         </form>
 
-        <!-- Result & Explanation Panel -->
         <div class="lg:col-span-5 space-y-4 lg:sticky lg:top-6">
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
             <div class="flex items-center justify-between mb-2">
@@ -331,7 +315,6 @@
               <span id="res-tier-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">—</span>
             </div>
 
-            <!-- Semicircular SVG Gauge -->
             <div class="flex flex-col items-center py-2">
               <svg viewBox="0 0 220 125" class="w-56 h-32">
                 <path class="gauge-track" d="M 20 110 A 90 90 0 0 1 200 110"></path>
@@ -341,7 +324,6 @@
               </svg>
             </div>
 
-            <!-- Action & Expected Value -->
             <div id="res-action-banner" class="mt-2 rounded-lg p-3 text-center text-sm font-semibold bg-slate-50 text-slate-700 border border-slate-200">
               Click "Predict Propensity" to score
             </div>
@@ -358,7 +340,6 @@
             </div>
           </div>
 
-          <!-- Local SHAP Feature Drivers -->
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
             <div class="flex items-center justify-between mb-3">
               <div>
@@ -378,7 +359,6 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: BATCH PRIORITIZER ==================== -->
     <section id="tab-batch" class="tab-panel hidden space-y-6">
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -438,7 +418,6 @@
         <div id="batch-error" class="hidden rounded-lg bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-800"></div>
       </div>
 
-      <!-- Batch KPI Strip -->
       <div id="batch-kpis" class="hidden grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
           <div class="text-xs font-medium text-slate-500">Total Leads</div>
@@ -467,7 +446,6 @@
         </div>
       </div>
 
-      <!-- Ranked Call List Table -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-semibold text-slate-900">Ranked Outbound Call Queue</h3>
@@ -501,9 +479,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4: ROI SIMULATOR ==================== -->
     <section id="tab-roi" class="tab-panel hidden space-y-6">
-      <!-- Interactive Sliders + Scenario Presets -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -561,7 +537,6 @@
         </div>
       </div>
 
-      <!-- Strategy Comparison Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Call Everyone Baseline</div>
@@ -586,7 +561,6 @@
         </div>
       </div>
 
-      <!-- Interactive Chart.js Panels -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
           <div class="mb-3">
@@ -611,12 +585,10 @@
     </section>
   </main>
 
-  <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
     Bank Marketing Subscription Prediction · Calibrated Applied ML Pipeline · Strict Pre-Call Zero-Leakage Guarantee
   </footer>
 
-  <!-- Full-Screen Figure Lightbox Modal -->
   <div id="figure-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-5xl w-full max-h-[92vh] overflow-hidden shadow-2xl flex flex-col">
       <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between">

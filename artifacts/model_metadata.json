@@ -1,6 +1,6 @@
 {
   "model_version": "1.0.0",
-  "trained_at_utc": "2026-12-11T10:12:40.732523+00:00",
+  "trained_at_utc": "2026-12-13T17:35:14.388347+00:00",
   "champion_model_name": "LightGBM",
   "champion_cv_pr_auc": 0.47025,
   "calibration_method": "sigmoid",
@@ -58,7 +58,7 @@
       "cv_ece": 0.00399,
       "cv_top_10_lift": 4.546,
       "cv_top_20_lift": 3.212,
-      "fit_time_sec": 7.53
+      "fit_time_sec": 4.09
     },
     {
       "model_name": "RandomForest",
@@ -71,33 +71,7 @@
       "cv_ece": 0.00545,
       "cv_top_10_lift": 4.489,
       "cv_top_20_lift": 3.188,
-      "fit_time_sec": 5.76
-    },
-    {
-      "model_name": "XGBoost",
-      "cv_pr_auc_mean": 0.46758,
-      "cv_pr_auc_std": 0.01617,
-      "cv_roc_auc_mean": 0.80103,
-      "cv_roc_auc_std": 0.00828,
-      "cv_brier_score": 0.07705,
-      "cv_log_loss": 0.27243,
-      "cv_ece": 0.00385,
-      "cv_top_10_lift": 4.559,
-      "cv_top_20_lift": 3.193,
-      "fit_time_sec": 12.63
-    },
-    {
-      "model_name": "HistGradientBoosting",
-      "cv_pr_auc_mean": 0.46569,
-      "cv_pr_auc_std": 0.0149,
-      "cv_roc_auc_mean": 0.80046,
-      "cv_roc_auc_std": 0.00734,
-      "cv_brier_score": 0.07711,
-      "cv_log_loss": 0.27254,
-      "cv_ece": 0.00292,
-      "cv_top_10_lift": 4.541,
-      "cv_top_20_lift": 3.207,
-      "fit_time_sec": 4.59
+      "fit_time_sec": 5.19
     },
     {
       "model_name": "LogisticRegression_L2",
@@ -110,7 +84,7 @@
       "cv_ece": 0.00537,
       "cv_top_10_lift": 4.352,
       "cv_top_20_lift": 3.108,
-      "fit_time_sec": 1.61
+      "fit_time_sec": 1.71
     },
     {
       "model_name": "LogisticRegression_Balanced",
@@ -123,7 +97,7 @@
       "cv_ece": 0.2779,
       "cv_top_10_lift": 4.349,
       "cv_top_20_lift": 3.126,
-      "fit_time_sec": 1.53
+      "fit_time_sec": 1.75
     }
   ],
   "calibration_benchmark": [
@@ -142,14 +116,6 @@
       "cv_log_loss": 0.27235,
       "cv_pr_auc": 0.46791,
       "cv_roc_auc": 0.7997
-    },
-    {
-      "method": "isotonic",
-      "cv_brier_score": 0.077,
-      "cv_ece": 0.00165,
-      "cv_log_loss": 0.27271,
-      "cv_pr_auc": 0.46421,
-      "cv_roc_auc": 0.79788
     }
   ],
   "default_roi_assumptions": {

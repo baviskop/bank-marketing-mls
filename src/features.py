@@ -1,5 +1,3 @@
-"""Leakage-free custom Scikit-Learn feature engineering and preprocessing pipeline."""
-
 from __future__ import annotations
 
 from typing import Iterable, Optional
@@ -40,19 +38,6 @@ ENGINEERED_CATEGORICAL_FEATURES: list[str] = CATEGORICAL_RAW_FEATURES + ["pdays_
 
 
 class DomainFeatureEngineer(BaseEstimator, TransformerMixin):
-    """
-    Stateless domain feature transformer tailored to Bank Marketing pre-call data.
-
-    Key design decisions:
-    - Explicitly rejects leakage columns (`duration`) if passed.
-    - Replaces raw `pdays == 999` sentinel with:
-        * `was_previously_contacted` (0/1 indicator)
-        * `pdays_recency_score` (1 / (1 + pdays) when contacted else 0.0)
-        * `pdays_bin` ('never', '0_5d', '6_10d', '11plus_d')
-    - Captures `has_prior_campaign` (previous > 0), since 4,110 rows have pdays==999 yet previous>0.
-    - Adds `campaign_log1p`, `total_contacts`, and `is_youth_or_senior` (U-shaped age conversion).
-    - Preserves `"unknown"` as an explicit valid categorical value.
-    """
 
     def __init__(self, pdays_sentinel: int = PDAYS_SENTINEL) -> None:
         self.pdays_sentinel = pdays_sentinel
@@ -68,7 +53,6 @@ class DomainFeatureEngineer(BaseEstimator, TransformerMixin):
         self._validate_input(X)
         df = X[RAW_FEATURE_COLUMNS].copy()
 
-        # Sentinel-aware pdays engineering (never pass raw 999 to downstream estimators)
         pdays = pd.to_numeric(df["pdays"], errors="coerce").fillna(self.pdays_sentinel)
         contacted_mask = pdays != self.pdays_sentinel
 
@@ -79,25 +63,21 @@ class DomainFeatureEngineer(BaseEstimator, TransformerMixin):
             0.0,
         )
 
-        # Categorical recency bins for non-linear interpretability
         pdays_bin = np.full(len(df), "never", dtype=object)
         pdays_bin[(contacted_mask) & (pdays <= 5)] = "0_5d"
         pdays_bin[(contacted_mask) & (pdays > 5) & (pdays <= 10)] = "6_10d"
         pdays_bin[(contacted_mask) & (pdays > 10)] = "11plus_d"
         df["pdays_bin"] = pdays_bin
 
-        # Prior & current campaign engagement features
         campaign = pd.to_numeric(df["campaign"], errors="coerce").fillna(1.0).clip(lower=0.0)
         previous = pd.to_numeric(df["previous"], errors="coerce").fillna(0.0).clip(lower=0.0)
         df["campaign_log1p"] = np.log1p(campaign)
         df["has_prior_campaign"] = (previous > 0).astype(np.int64)
         df["total_contacts"] = campaign + previous
 
-        # Demographic domain feature capturing U-shaped age propensity (students & retirees)
         age = pd.to_numeric(df["age"], errors="coerce").fillna(40.0)
         df["is_youth_or_senior"] = ((age < 25) | (age >= 60)).astype(np.int64)
 
-        # Ensure categoricals keep explicit "unknown" string and drop raw pdays sentinel
         for col in ENGINEERED_CATEGORICAL_FEATURES:
             df[col] = df[col].fillna("unknown").astype(str)
 
@@ -125,10 +105,6 @@ class DomainFeatureEngineer(BaseEstimator, TransformerMixin):
 
 
 def build_preprocessing_pipeline(scale_numeric: bool = True) -> Pipeline:
-    """
-    Build an unfitted Scikit-Learn preprocessing pipeline that must be fit strictly
-    on training folds/splits only.
-    """
     numeric_steps: list[tuple[str, BaseEstimator]] = [
         ("imputer", SimpleImputer(strategy="median")),
     ]

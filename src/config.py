@@ -1,11 +1,8 @@
-"""Central configuration: paths, feature schemas, modeling parameters, and ROI defaults."""
-
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-# Directory structure
 ROOT_DIR: Path = Path(__file__).resolve().parent.parent
 DATA_DIR: Path = ROOT_DIR / "data"
 RAW_DATA_PATH: Path = DATA_DIR / "raw" / "bank-additional-full.csv"
@@ -13,14 +10,12 @@ ARTIFACTS_DIR: Path = ROOT_DIR / "artifacts"
 REPORTS_DIR: Path = ROOT_DIR / "reports"
 FIGURES_DIR: Path = REPORTS_DIR / "figures"
 
-# Artifact file paths
 MODEL_PIPELINE_PATH: Path = ARTIFACTS_DIR / "model_pipeline.joblib"
 MODEL_METADATA_PATH: Path = ARTIFACTS_DIR / "model_metadata.json"
 EVAL_SUMMARY_PATH: Path = ARTIFACTS_DIR / "eval_summary.json"
 SAMPLE_BATCH_PATH: Path = ARTIFACTS_DIR / "sample_batch.csv"
 APPLIED_ML_REPORT_PATH: Path = REPORTS_DIR / "applied_ml_report.md"
 
-# Dataset schema & leakage controls
 CSV_SEPARATOR: str = ";"
 TARGET_COLUMN: str = "y"
 LEAKAGE_COLUMNS: list[str] = ["duration"]
@@ -118,19 +113,16 @@ VALID_CATEGORIES: dict[str, list[str]] = {
     "poutcome": ["failure", "nonexistent", "success"],
 }
 
-# Experiment & split settings
 RANDOM_STATE: int = 42
 TEST_SIZE: float = 0.20
 CV_FOLDS: int = 5
 CALIBRATION_CV_FOLDS: int = 5
 
-# Business ROI defaults (interactive in web dashboard)
 DEFAULT_CALL_COST: float = 5.0
 DEFAULT_REVENUE_PER_CONVERSION: float = 120.0
 DEFAULT_HIGH_TIER_THRESHOLD: float = 0.30
 DEFAULT_MEDIUM_TIER_THRESHOLD: float = 0.12
 
-# Realistic preset personas for UI & API testing (zero leakage, realistic macro profiles)
 CUSTOMER_PRESETS: dict[str, dict[str, Any]] = {
     "high_propensity_repeat": {
         "label": "High-Propensity Repeat Subscriber",
@@ -211,6 +203,5 @@ CUSTOMER_PRESETS: dict[str, dict[str, Any]] = {
 
 
 def ensure_directories() -> None:
-    """Create output directories if they do not exist."""
     for directory in (ARTIFACTS_DIR, REPORTS_DIR, FIGURES_DIR):
         directory.mkdir(parents=True, exist_ok=True)

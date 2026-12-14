@@ -70,12 +70,10 @@ All models were evaluated using identical 5-fold Stratified CV on the 80% traini
 
 | Model | CV PR-AUC (Mean ± Std) | CV ROC-AUC | OOF Brier Score | OOF Log Loss | OOF ECE | Top-20% Lift | Fit Time (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| LightGBM **★** | 0.4703 ± 0.0137 | 0.8006 | 0.0770 | 0.2723 | 0.0040 | 3.21x | 7.53 |
-| RandomForest | 0.4677 ± 0.0143 | 0.7993 | 0.0770 | 0.2726 | 0.0054 | 3.19x | 5.76 |
-| XGBoost | 0.4676 ± 0.0162 | 0.8010 | 0.0770 | 0.2724 | 0.0039 | 3.19x | 12.63 |
-| HistGradientBoosting | 0.4657 ± 0.0149 | 0.8005 | 0.0771 | 0.2725 | 0.0029 | 3.21x | 4.59 |
-| LogisticRegression_L2 | 0.4494 ± 0.0138 | 0.7904 | 0.0787 | 0.2781 | 0.0054 | 3.11x | 1.61 |
-| LogisticRegression_Balanced | 0.4451 ± 0.0133 | 0.7912 | 0.1647 | 0.5223 | 0.2779 | 3.13x | 1.53 |
+| LightGBM **★** | 0.4703 ± 0.0137 | 0.8006 | 0.0770 | 0.2723 | 0.0040 | 3.21x | 4.09 |
+| RandomForest | 0.4677 ± 0.0143 | 0.7993 | 0.0770 | 0.2726 | 0.0054 | 3.19x | 5.19 |
+| LogisticRegression_L2 | 0.4494 ± 0.0138 | 0.7904 | 0.0787 | 0.2781 | 0.0054 | 3.11x | 1.71 |
+| LogisticRegression_Balanced | 0.4451 ± 0.0133 | 0.7912 | 0.1647 | 0.5223 | 0.2779 | 3.13x | 1.75 |
 
 **Selection Rationale:**
 1. **`LightGBM`** achieved the highest 5-fold CV **PR-AUC (`0.4703`)** while simultaneously delivering strong probability quality (OOF Brier Score) and top-decile ranking lift.
@@ -87,13 +85,12 @@ All models were evaluated using identical 5-fold Stratified CV on the 80% traini
 ---
 
 ## 4. Probability Calibration Audit
-Because our downstream business rule computes expected profit $\text{EV}(p) = p \cdot R - C$ and theoretical Bayes cutoff $t^* = C / R$, predicted probabilities must represent true subscription frequencies. We benchmarked `uncalibrated`, `sigmoid` (Platt), and `isotonic` calibration using nested 5-fold CV strictly on the training set:
+Because our downstream business rule computes expected profit $\text{EV}(p) = p \cdot R - C$ and theoretical Bayes cutoff $t^* = C / R$, predicted probabilities must represent true subscription frequencies. We benchmarked `uncalibrated` vs `sigmoid` (Platt) calibration using nested 5-fold CV strictly on the training set:
 
 | Calibration Method | Inner-CV Brier | Inner-CV ECE | Inner-CV Log Loss | Inner-CV PR-AUC | Selected |
 |---|---:|---:|---:|---:|:---:|
 | `uncalibrated` | 0.07698 | 0.00399 | 0.27235 | 0.4674 | **No** |
 | `sigmoid` | 0.07693 | 0.00572 | 0.27235 | 0.4679 | **Yes** |
-| `isotonic` | 0.07700 | 0.00165 | 0.27271 | 0.4642 | **No** |
 
 **Holdout Test Verification (Untouched 20% Split, n = 8,236):**
 

@@ -1,5 +1,3 @@
-"""Automated FastAPI endpoint, validation, CSV upload, ROI simulation, and UI serving tests."""
-
 from __future__ import annotations
 
 import io
@@ -48,7 +46,6 @@ def test_model_info_and_figure_serving(client: TestClient) -> None:
     assert info["default_roi_assumptions"]["call_cost"] == 5.0
     assert info["default_roi_assumptions"]["revenue_per_conversion"] == 120.0
 
-    # Verify at least one rendered PNG figure is served cleanly
     first_fig_url = info["figures"][0]["url"]
     r_fig = client.get(first_fig_url)
     assert r_fig.status_code == 200
@@ -102,14 +99,12 @@ def test_batch_json_predict(client: TestClient) -> None:
     data = res.json()
 
     assert data["summary"]["total_leads"] == 3
-    # Ranked descending by probability -> C-HIGH must be rank #1
     assert data["predictions"][0]["customer_id"] == "C-HIGH"
     assert data["predictions"][0]["rank"] == 1
     assert data["predictions"][-1]["customer_id"] == "C-LOW"
 
 
 def test_csv_upload_sample_and_duration_stripping(client: TestClient) -> None:
-    # 1. Sample CSV download & scoring
     r_dl = client.get("/api/v1/sample-csv")
     assert r_dl.status_code == 200
 
@@ -123,7 +118,6 @@ def test_csv_upload_sample_and_duration_stripping(client: TestClient) -> None:
     assert body["summary"]["total_leads"] == 60
     assert body["warnings"] == []
 
-    # 2. Semicolon-delimited CSV containing `duration` and `y` -> gracefully stripped with warnings
     sample_df = pd.read_csv(SAMPLE_BATCH_PATH).head(8)
     sample_df["duration"] = 250
     sample_df["y"] = "no"
@@ -168,7 +162,6 @@ def test_roi_simulator_endpoint(client: TestClient) -> None:
     assert len(sim["threshold_curve"]) > 50
     assert len(sim["capacity_curve"]) == 20
 
-    # Tight-margin scenario ($12 / $100) must turn Call-All loss into strong positive profit
     res_tight = client.post(
         "/api/v1/roi/simulate",
         json={"call_cost": 12.0, "revenue_per_conversion": 100.0},

@@ -1,5 +1,3 @@
-"""Evaluation metrics, calibration diagnostics, Lift/Gains, ROI simulation, SHAP & figures."""
-
 from __future__ import annotations
 
 import json
@@ -50,7 +48,6 @@ from src.data_loader import (
 
 logger = logging.getLogger(__name__)
 
-# Consistent institutional fintech visual palette
 NAVY = "#0F172A"
 SLATE = "#475569"
 TEAL = "#0D9488"
@@ -84,7 +81,6 @@ def _apply_fintech_style() -> None:
 
 
 def compute_ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
-    """Compute Expected Calibration Error (uniform bins weighted by bin frequency)."""
     y_true = np.asarray(y_true, dtype=np.float64)
     y_prob = np.clip(np.asarray(y_prob, dtype=np.float64), 0.0, 1.0)
     bin_edges = np.linspace(0.0, 1.0, n_bins + 1)
@@ -107,7 +103,6 @@ def compute_ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> flo
 
 
 def compute_top_k_lift(y_true: np.ndarray, y_prob: np.ndarray, top_frac: float) -> float:
-    """Compute cumulative lift in the top `top_frac` highest-scored leads."""
     y_true = np.asarray(y_true, dtype=np.float64)
     y_prob = np.asarray(y_prob, dtype=np.float64)
     base_rate = float(y_true.mean())
@@ -124,7 +119,6 @@ def compute_classification_metrics(
     y_prob: np.ndarray,
     threshold: float = 0.5,
 ) -> dict[str, float]:
-    """Compute full suite of discrimination, calibration, and business-ranking metrics."""
     y_true = np.asarray(y_true, dtype=np.int64)
     y_prob = np.clip(np.asarray(y_prob, dtype=np.float64), 1e-6, 1.0 - 1e-6)
     y_pred = (y_prob >= threshold).astype(np.int64)
@@ -148,7 +142,6 @@ def compute_lift_gains_table(
     y_prob: np.ndarray,
     n_deciles: int = 10,
 ) -> list[dict[str, float | int]]:
-    """Build decile-level Lift and Cumulative Gains table sorted by predicted probability."""
     y_true = np.asarray(y_true, dtype=np.int64)
     y_prob = np.asarray(y_prob, dtype=np.float64)
     n_total = len(y_true)
@@ -206,18 +199,11 @@ def simulate_roi_curve(
     selected_threshold: Optional[float] = None,
     capacity_pct: float = 100.0,
 ) -> dict[str, Any]:
-    """
-    Compute exact empirical ROI curves across thresholds and contact capacities.
-
-    Expected value per called customer: EV(p) = p * R - C
-    Bayes-optimal threshold (for perfectly calibrated probabilities): t* = C / R.
-    """
     y_true = np.asarray(y_true, dtype=np.int64)
     y_prob = np.asarray(y_prob, dtype=np.float64)
     n_total = len(y_true)
     total_pos = int(y_true.sum())
 
-    # Baseline: call every customer
     baseline_cost = n_total * call_cost
     baseline_revenue = total_pos * revenue_per_conversion
     baseline_profit = baseline_revenue - baseline_cost
@@ -277,7 +263,6 @@ def simulate_roi_curve(
     )
     selected_point = _eval_threshold(active_threshold, cap=max_calls_cap)
 
-    # Also build capacity curve (top 5%, 10%, ..., 100%)
     capacity_curve: list[dict[str, float | int]] = []
     for pct in range(5, 105, 5):
         k = max(1, int(np.ceil(n_total * (pct / 100.0))))
@@ -323,7 +308,6 @@ def simulate_roi_curve(
 
 
 def compute_macro_vif(df: pd.DataFrame) -> list[dict[str, float | str]]:
-    """Compute Variance Inflation Factor (VIF) for macroeconomic indicators using OLS R^2."""
     X_macro = df[MACRO_FEATURES].astype(float)
     results: list[dict[str, float | str]] = []
     for col in MACRO_FEATURES:
@@ -338,7 +322,6 @@ def compute_macro_vif(df: pd.DataFrame) -> list[dict[str, float | str]]:
 
 
 def generate_eda_figures() -> dict[str, Any]:
-    """Generate EDA & multicollinearity figures directly from the verified raw dataset."""
     ensure_directories()
     _apply_fintech_style()
 
@@ -346,10 +329,8 @@ def generate_eda_figures() -> dict[str, Any]:
     dedup_df = raw_df.drop_duplicates(keep="first").reset_index(drop=True)
     y_bin = (dedup_df["y"] == "yes").astype(int)
 
-    # 1. EDA Overview (3-panel)
     fig, axes = plt.subplots(1, 3, figsize=(16.5, 4.8))
 
-    # Panel A: Target Imbalance
     counts = dedup_df["y"].value_counts()
     bars = axes[0].bar(
         ["No (0)", "Yes (1)"],
@@ -373,7 +354,6 @@ def generate_eda_figures() -> dict[str, Any]:
         )
     axes[0].set_ylim(0, counts["no"] * 1.18)
 
-    # Panel B: pdays sentinel & poutcome conversion rates
     pdays_group = np.where(dedup_df["pdays"] == PDAYS_SENTINEL, "pdays=999\n(No recent contact)", "pdays<999\n(0-27d recency)")
     p_rates = pd.DataFrame({"group": pdays_group, "y": y_bin}).groupby("group")["y"].agg(["mean", "count"])
     pout_rates = pd.DataFrame({"group": "poutcome=" + dedup_df["poutcome"], "y": y_bin}).groupby("group")["y"].agg(["mean", "count"])
@@ -396,7 +376,6 @@ def generate_eda_figures() -> dict[str, Any]:
         )
     axes[1].set_xlim(0, 88)
 
-    # Panel C: Chronological drift across campaign timeline (deciles of row order)
     time_decile = pd.qcut(dedup_df.index, 10, labels=[f"T{i}" for i in range(1, 11)])
     drift = pd.DataFrame(
         {"decile": time_decile, "y": y_bin * 100.0, "euribor3m": dedup_df["euribor3m"]}
@@ -425,7 +404,6 @@ def generate_eda_figures() -> dict[str, Any]:
     fig.savefig(eda_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # 2. Macroeconomic Multicollinearity & VIF figure
     corr = dedup_df[MACRO_FEATURES].corr()
     vif_table = compute_macro_vif(dedup_df)
 
@@ -460,12 +438,10 @@ def generate_eda_figures() -> dict[str, Any]:
     fig.savefig(macro_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # Leakage diagnostic stats (for report documentation ONLY; never used in training)
     dur_yes = float(dedup_df.loc[dedup_df["y"] == "yes", "duration"].median())
     dur_no = float(dedup_df.loc[dedup_df["y"] == "no", "duration"].median())
     dur_auc = float(roc_auc_score(y_bin, dedup_df["duration"]))
 
-    # Unknown category conversion stats
     unknown_stats: list[dict[str, Any]] = []
     for col in ["default", "education", "housing", "loan", "job", "marital"]:
         unk_mask = dedup_df[col] == "unknown"
@@ -494,7 +470,6 @@ def generate_eda_figures() -> dict[str, Any]:
 
 
 def _extract_feature_names_and_base_pipeline(calibrated_model: Any) -> tuple[Any, list[str]]:
-    """Extract a fitted fold Pipeline and its output feature names from CalibratedClassifierCV or Pipeline."""
     if hasattr(calibrated_model, "calibrated_classifiers_"):
         base_pipe = calibrated_model.calibrated_classifiers_[0].estimator
     else:
@@ -512,12 +487,10 @@ def _compute_shap_analysis(
     y_test: pd.Series,
     sample_size: int = 1500,
 ) -> dict[str, Any]:
-    """Compute global SHAP values on a stratified holdout sample and save summary/bar plots."""
     import shap
 
     _apply_fintech_style()
 
-    # Stratified subsample of X_test for crisp, fast SHAP rendering
     rng = np.random.default_rng(42)
     if len(X_test) > sample_size:
         pos_idx = np.where(y_test.values == 1)[0]
@@ -535,7 +508,6 @@ def _compute_shap_analysis(
     else:
         X_sample = X_test.reset_index(drop=True)
 
-    # Average SHAP across calibrated CV folds when available for maximum fidelity
     if hasattr(calibrated_model, "calibrated_classifiers_"):
         fold_pipes = [cc.estimator for cc in calibrated_model.calibrated_classifiers_]
     else:
@@ -568,7 +540,6 @@ def _compute_shap_analysis(
     assert shap_accum is not None and used_folds > 0
     shap_values = shap_accum / used_folds
 
-    # 1. SHAP Beeswarm Summary Plot
     plt.figure(figsize=(10.5, 6.2))
     shap.summary_plot(
         shap_values,
@@ -584,7 +555,6 @@ def _compute_shap_analysis(
     plt.savefig(summary_path, dpi=150, bbox_inches="tight")
     plt.close()
 
-    # 2. Custom Grouped Mean |SHAP| Bar Plot
     mean_abs = np.abs(shap_values).mean(axis=0)
     top_idx = np.argsort(-mean_abs)[:15]
     top_features = [feature_names[i] for i in top_idx]
@@ -654,11 +624,9 @@ def _generate_evaluation_figures(
     decile_table: list[dict[str, Any]],
     roi_result: dict[str, Any],
 ) -> list[str]:
-    """Generate CV comparison, PR/ROC, Calibration, Lift/Gains, and ROI charts."""
     _apply_fintech_style()
     created: list[str] = []
 
-    # 1. CV Benchmark Comparison
     cv_rows = metadata["cv_benchmark"]
     names = [r["model_name"] for r in cv_rows]
     pr_means = [r["cv_pr_auc_mean"] for r in cv_rows]
@@ -697,7 +665,6 @@ def _generate_evaluation_figures(
     plt.close(fig)
     created.append(p_cv.name)
 
-    # 2. Holdout PR & ROC Curves
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.0))
     prec_c, rec_c, _ = precision_recall_curve(y_test, y_prob_cal)
     prec_b, rec_b, _ = precision_recall_curve(y_test, y_prob_baseline)
@@ -732,7 +699,6 @@ def _generate_evaluation_figures(
     plt.close(fig)
     created.append(p_pr.name)
 
-    # 3. Calibration Reliability Diagram & Probability Distribution
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.0))
     prob_true_u, prob_pred_u = calibration_curve(y_test, y_prob_uncal, n_bins=10, strategy="quantile")
     prob_true_c, prob_pred_c = calibration_curve(y_test, y_prob_cal, n_bins=10, strategy="quantile")
@@ -785,7 +751,6 @@ def _generate_evaluation_figures(
     plt.close(fig)
     created.append(p_cal.name)
 
-    # 4. Lift & Cumulative Gains Curves
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.0))
     pop_x = [0.0] + [r["cum_population_pct"] for r in decile_table]
     gains_y = [0.0] + [r["cum_gains_pct"] for r in decile_table]
@@ -795,7 +760,6 @@ def _generate_evaluation_figures(
     axes[0].plot(pop_x, gains_y, marker="o", color=TEAL, linewidth=2.4, label="Calibrated Champion Model")
     axes[0].plot([0, 100], [0, 100], linestyle="--", color=SLATE, linewidth=1.4, label="Random Calling")
     axes[0].plot(oracle_x, oracle_y, linestyle=":", color=AMBER, linewidth=1.6, label="Perfect Oracle")
-    # Annotate Top 20%
     g20 = decile_table[1]["cum_gains_pct"]
     axes[0].scatter([20.0], [g20], color=ROSE, s=55, zorder=5)
     axes[0].annotate(
@@ -831,7 +795,6 @@ def _generate_evaluation_figures(
     plt.close(fig)
     created.append(p_lift.name)
 
-    # 5. ROI & Threshold Optimization Curve
     fig, axes = plt.subplots(1, 2, figsize=(13.8, 5.0))
     t_curve = roi_result["threshold_curve"]
     tx = [r["threshold"] for r in t_curve]
@@ -883,7 +846,6 @@ def _generate_evaluation_figures(
 
 
 def _run_chronological_diagnostic(champion_factory_name: str, X: pd.DataFrame, y: pd.Series) -> dict[str, Any]:
-    """Evaluate out-of-time robustness (earliest 80% train -> latest 20% holdout)."""
     from src.train import build_candidate_pipelines
 
     X_tr_t, X_te_t, y_tr_t, y_te_t = chronological_train_test_split(X, y)
@@ -909,7 +871,6 @@ def _write_applied_ml_report(
     metadata: dict[str, Any],
     eval_summary: dict[str, Any],
 ) -> Path:
-    """Write a complete, strictly data-grounded Applied ML Report to reports/applied_ml_report.md."""
     audit = metadata["data_audit"]
     eda = eval_summary["eda_diagnostics"]
     cv_rows = metadata["cv_benchmark"]
@@ -1070,7 +1031,7 @@ All models were evaluated using identical 5-fold Stratified CV on the 80% traini
 ---
 
 ## 4. Probability Calibration Audit
-Because our downstream business rule computes expected profit $\\text{{EV}}(p) = p \\cdot R - C$ and theoretical Bayes cutoff $t^* = C / R$, predicted probabilities must represent true subscription frequencies. We benchmarked `uncalibrated`, `sigmoid` (Platt), and `isotonic` calibration using nested 5-fold CV strictly on the training set:
+Because our downstream business rule computes expected profit $\\text{{EV}}(p) = p \\cdot R - C$ and theoretical Bayes cutoff $t^* = C / R$, predicted probabilities must represent true subscription frequencies. We benchmarked `uncalibrated` vs `sigmoid` (Platt) calibration using nested 5-fold CV strictly on the training set:
 
 {chr(10).join(cal_md_lines)}
 
@@ -1139,7 +1100,6 @@ Because `bank-additional-full.csv` spans May 2008 → Nov 2010 across the Europe
 
 
 def run_full_evaluation() -> dict[str, Any]:
-    """Run complete holdout evaluation, EDA/eval/SHAP figure generation, out-of-time check, and report."""
     ensure_directories()
 
     if not MODEL_PIPELINE_PATH.exists() or not MODEL_METADATA_PATH.exists():
@@ -1160,14 +1120,11 @@ def run_full_evaluation() -> dict[str, Any]:
     calibrated_model = joblib.load(MODEL_PIPELINE_PATH)
     y_prob_cal = calibrated_model.predict_proba(X_test)[:, 1]
 
-    # Retrieve uncalibrated champion & baseline test probabilities saved during training
     y_prob_uncal = np.asarray(eval_payload["test_predictions"]["y_prob_uncalibrated"], dtype=np.float64)
     y_prob_base = np.asarray(eval_payload["test_predictions"]["y_prob_logistic_baseline"], dtype=np.float64)
 
-    # 1. EDA diagnostics & figures
     eda_diagnostics = generate_eda_figures()
 
-    # 2. Lift/Gains & Default + Sensitivity ROI simulations
     decile_table = compute_lift_gains_table(y_test.values, y_prob_cal, n_deciles=10)
     roi_default = simulate_roi_curve(
         y_true=y_test.values,
@@ -1193,12 +1150,10 @@ def run_full_evaluation() -> dict[str, Any]:
             }
         )
 
-    # 3. Holdout metrics at optimal profit threshold
     metrics_cal = compute_classification_metrics(y_test.values, y_prob_cal, threshold=opt_threshold)
     metrics_uncal = compute_classification_metrics(y_test.values, y_prob_uncal, threshold=opt_threshold)
     metrics_base = compute_classification_metrics(y_test.values, y_prob_base, threshold=opt_threshold)
 
-    # 4. Evaluation plots
     eval_figures = _generate_evaluation_figures(
         metadata=metadata,
         y_test=y_test.values,
@@ -1209,13 +1164,10 @@ def run_full_evaluation() -> dict[str, Any]:
         roi_result=roi_default,
     )
 
-    # 5. Global SHAP explainability
     shap_analysis = _compute_shap_analysis(calibrated_model, X_test, y_test, sample_size=1500)
 
-    # 6. Chronological out-of-time robustness diagnostic
     oot_diag = _run_chronological_diagnostic(metadata["champion_model_name"], X, y)
 
-    # 7. Persist complete eval_summary.json (includes test labels & calibrated probs for live API ROI simulator)
     full_eval_summary: dict[str, Any] = {
         "holdout_size": int(len(y_test)),
         "holdout_positive_count": int(y_test.sum()),
@@ -1243,13 +1195,11 @@ def run_full_evaluation() -> dict[str, Any]:
 
     EVAL_SUMMARY_PATH.write_text(json.dumps(full_eval_summary, indent=2), encoding="utf-8")
 
-    # Sync optimal threshold & headline holdout metrics into model_metadata.json for API fast-load
     metadata["optimal_profit_threshold"] = opt_threshold
     metadata["holdout_metrics"] = full_eval_summary["holdout_metrics"]["calibrated_champion"]
     metadata["figures"] = full_eval_summary["figures"]
     MODEL_METADATA_PATH.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
-    # 8. Generate Applied ML Report
     report_path = _write_applied_ml_report(metadata, full_eval_summary)
     logger.info("Saved evaluation summary to %s and report to %s", EVAL_SUMMARY_PATH, report_path)
     return full_eval_summary

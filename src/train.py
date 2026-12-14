@@ -1,5 +1,3 @@
-"""Model benchmarking (5-fold Stratified CV), probability calibration, and artifact export."""
-
 from __future__ import annotations
 
 import json
@@ -14,7 +12,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, log_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
@@ -46,10 +44,6 @@ logger = logging.getLogger(__name__)
 
 
 def build_candidate_pipelines() -> dict[str, Pipeline]:
-    """
-    Construct candidate model pipelines across linear, bagging, and gradient-boosting families.
-    Every pipeline encapsulates preprocessing strictly inside the CV loop.
-    """
     candidates: dict[str, Pipeline] = {
         "LogisticRegression_L2": Pipeline(
             steps=[
@@ -94,25 +88,6 @@ def build_candidate_pipelines() -> dict[str, Pipeline]:
                 ),
             ]
         ),
-        "HistGradientBoosting": Pipeline(
-            steps=[
-                ("preprocessor", build_preprocessing_pipeline(scale_numeric=False)),
-                (
-                    "classifier",
-                    HistGradientBoostingClassifier(
-                        learning_rate=0.04,
-                        max_iter=350,
-                        max_leaf_nodes=31,
-                        min_samples_leaf=30,
-                        l2_regularization=1.5,
-                        early_stopping=True,
-                        validation_fraction=0.1,
-                        n_iter_no_change=25,
-                        random_state=RANDOM_STATE,
-                    ),
-                ),
-            ]
-        ),
     }
 
     try:
@@ -141,35 +116,7 @@ def build_candidate_pipelines() -> dict[str, Pipeline]:
             ]
         )
     except ImportError:
-        logger.warning("LightGBM not available; continuing with Scikit-Learn boosters.")
-
-    try:
-        from xgboost import XGBClassifier
-
-        candidates["XGBoost"] = Pipeline(
-            steps=[
-                ("preprocessor", build_preprocessing_pipeline(scale_numeric=False)),
-                (
-                    "classifier",
-                    XGBClassifier(
-                        n_estimators=350,
-                        learning_rate=0.03,
-                        max_depth=5,
-                        min_child_weight=12,
-                        subsample=0.8,
-                        colsample_bytree=0.8,
-                        reg_alpha=0.5,
-                        reg_lambda=2.5,
-                        eval_metric="logloss",
-                        tree_method="hist",
-                        random_state=RANDOM_STATE,
-                        n_jobs=-1,
-                    ),
-                ),
-            ]
-        )
-    except ImportError:
-        logger.warning("XGBoost not available; continuing without XGBoost.")
+        logger.warning("LightGBM not available; continuing with Scikit-Learn models.")
 
     return candidates
 
@@ -179,7 +126,6 @@ def benchmark_models_cv(
     y_train: pd.Series,
     candidates: dict[str, Pipeline],
 ) -> list[dict[str, Any]]:
-    """Run strict 5-fold Stratified CV on X_train only; collect fold stats and OOF probability quality."""
     skf = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     y_arr = y_train.values
     results: list[dict[str, Any]] = []
@@ -227,7 +173,6 @@ def benchmark_models_cv(
             elapsed,
         )
 
-    # Sort descending by primary metric: PR-AUC
     results.sort(key=lambda r: float(r["cv_pr_auc_mean"]), reverse=True)
     return results
 
@@ -237,33 +182,26 @@ def select_calibration_method_cv(
     y_train: pd.Series,
     champion_pipeline: Pipeline,
 ) -> tuple[str, list[dict[str, Any]]]:
-    """
-    Compare uncalibrated vs Platt (`sigmoid`) vs `isotonic` calibration strictly inside
-    5-fold outer CV on the training split (zero test-set peeking).
-    """
     skf = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     y_arr = y_train.values
-    methods = ["uncalibrated", "sigmoid", "isotonic"]
+    methods = ["uncalibrated", "sigmoid"]
     oof_store: dict[str, np.ndarray] = {m: np.zeros(len(X_train), dtype=np.float64) for m in methods}
 
     for train_idx, val_idx in skf.split(X_train, y_arr):
         X_tr, y_tr = X_train.iloc[train_idx], y_arr[train_idx]
         X_va = X_train.iloc[val_idx]
 
-        # Uncalibrated fold pipeline
         uncal = clone(champion_pipeline)
         uncal.fit(X_tr, y_tr)
         oof_store["uncalibrated"][val_idx] = uncal.predict_proba(X_va)[:, 1]
 
-        # Inner CV calibration for sigmoid & isotonic
-        for method in ("sigmoid", "isotonic"):
-            cal = CalibratedClassifierCV(
-                estimator=clone(champion_pipeline),
-                method=method,
-                cv=3,
-            )
-            cal.fit(X_tr, y_tr)
-            oof_store[method][val_idx] = cal.predict_proba(X_va)[:, 1]
+        cal = CalibratedClassifierCV(
+            estimator=clone(champion_pipeline),
+            method="sigmoid",
+            cv=3,
+        )
+        cal.fit(X_tr, y_tr)
+        oof_store["sigmoid"][val_idx] = cal.predict_proba(X_va)[:, 1]
 
     benchmark: list[dict[str, Any]] = []
     for method in methods:
@@ -279,8 +217,6 @@ def select_calibration_method_cv(
             }
         )
 
-    # Prefer calibrated method (`sigmoid` or `isotonic`) with lowest Brier (and strong PR-AUC);
-    # keep uncalibrated only if it strictly beats both on Brier and ECE.
     uncal_pr = next(b["cv_pr_auc"] for b in benchmark if b["method"] == "uncalibrated")
     eligible = [b for b in benchmark if b["cv_pr_auc"] >= uncal_pr - 0.006]
     chosen = min(eligible, key=lambda b: (b["cv_brier_score"], b["cv_ece"], b["cv_log_loss"]))
@@ -290,11 +226,9 @@ def select_calibration_method_cv(
 
 
 def export_sample_batch(X_test: pd.DataFrame, y_test: pd.Series, n_rows: int = 60) -> Path:
-    """Create a realistic, stratified 60-row sample CSV (without target or duration) for UI batch scoring."""
     rng = np.random.default_rng(RANDOM_STATE)
     pos_idx = np.where(y_test.values == 1)[0]
     neg_idx = np.where(y_test.values == 0)[0]
-    # Include slightly enriched mix (15 positives, 45 negatives) so demo users see High/Med/Low tiers clearly
     n_pos = min(15, len(pos_idx))
     n_neg = min(n_rows - n_pos, len(neg_idx))
     chosen = np.concatenate(
@@ -311,10 +245,8 @@ def export_sample_batch(X_test: pd.DataFrame, y_test: pd.Series, n_rows: int = 6
 
 
 def run_training() -> dict[str, Any]:
-    """Execute end-to-end training: load -> split -> CV benchmark -> calibrate -> export artifacts."""
     ensure_directories()
 
-    # 1. Safe loading, exact deduplication, strict leakage removal
     X, y, audit = prepare_modeling_dataset()
     X_train, X_test, y_train, y_test = stratified_train_test_split(X, y)
 
@@ -326,19 +258,16 @@ def run_training() -> dict[str, Any]:
         audit.positive_rate * 100.0,
     )
 
-    # 2. Candidate 5-fold Stratified CV benchmark
     candidates = build_candidate_pipelines()
     cv_benchmark = benchmark_models_cv(X_train, y_train, candidates)
     champion_name = cv_benchmark[0]["model_name"]
     champion_base_pipe = clone(candidates[champion_name])
     logger.info("Selected champion model by CV PR-AUC: %s (%.4f)", champion_name, cv_benchmark[0]["cv_pr_auc_mean"])
 
-    # 3. Calibration selection strictly on training data via nested CV
     chosen_cal_method, cal_benchmark = select_calibration_method_cv(
         X_train, y_train, champion_base_pipe
     )
 
-    # 4. Fit final models on full 80% training split
     uncalibrated_champion = clone(champion_base_pipe)
     uncalibrated_champion.fit(X_train, y_train)
 
@@ -355,7 +284,6 @@ def run_training() -> dict[str, Any]:
         )
         final_model.fit(X_train, y_train)
 
-    # Verify zero leakage in fitted feature names
     col_tf = uncalibrated_champion.named_steps["preprocessor"].named_steps["column_transform"]
     transformed_features = [str(f) for f in col_tf.get_feature_names_out()]
     for leak_col in LEAKAGE_COLUMNS:
@@ -363,16 +291,13 @@ def run_training() -> dict[str, Any]:
             f"Leakage feature '{leak_col}' detected in fitted pipeline!"
         )
 
-    # 5. Export final calibrated pipeline & sample batch
     joblib.dump(final_model, MODEL_PIPELINE_PATH)
     export_sample_batch(X_test, y_test, n_rows=60)
 
-    # 6. Score untouched holdout set once to persist test predictions for evaluate.py
     y_prob_cal = final_model.predict_proba(X_test)[:, 1]
     y_prob_uncal = uncalibrated_champion.predict_proba(X_test)[:, 1]
     y_prob_base = logistic_baseline.predict_proba(X_test)[:, 1]
 
-    # Store seed test predictions so evaluate.py has exact uncalibrated & baseline comparisons
     seed_eval_payload = {
         "test_predictions": {
             "y_true": [int(v) for v in y_test.values.tolist()],

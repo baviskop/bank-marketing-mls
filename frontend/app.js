@@ -1,8 +1,3 @@
-/**
- * Bank Marketing Propensity Studio — Modular ES6 Dashboard Controller
- * Connects directly to FastAPI endpoints (zero build step required).
- */
-
 const state = {
   modelInfo: null,
   lastBatchFile: null,
@@ -56,9 +51,6 @@ function tierBadgeClass(tier) {
   return "bg-slate-100 text-slate-700 border border-slate-200";
 }
 
-// =========================================================================
-// TAB NAVIGATION & MODAL
-// =========================================================================
 function initNavigation() {
   const tabs = document.querySelectorAll(".nav-tab");
   tabs.forEach((btn) => {
@@ -89,20 +81,15 @@ function switchTab(tabName) {
   }
 }
 
-// =========================================================================
-// TAB 1: MODEL OVERVIEW & BENCHMARKS
-// =========================================================================
 async function loadModelInfo() {
   const res = await fetch("/api/v1/model-info");
   if (!res.ok) throw new Error("Failed to load model metadata");
   const info = await res.json();
   state.modelInfo = info;
 
-  // Header badge
   const badge = document.getElementById("header-model-badge");
   badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>${info.champion_model_name} · ${info.calibration_method} Calibrated`;
 
-  // KPI cards
   const hm = info.holdout_metrics?.calibrated_champion || {};
   const audit = info.data_audit || {};
   const deciles = info.decile_lift_table || [];
@@ -131,7 +118,6 @@ async function loadModelInfo() {
   renderDecileTable(deciles);
   renderFigureGallery(info.figures || [], "all");
 
-  // Populate Tab 2 dropdowns & presets
   populateSingleScorerControls(info);
 }
 
@@ -224,9 +210,6 @@ function initFigureFilters() {
   });
 }
 
-// =========================================================================
-// TAB 2: SINGLE CUSTOMER SCORER
-// =========================================================================
 function populateSingleScorerControls(info) {
   const cats = info.valid_categories || {};
   Object.entries(cats).forEach(([field, options]) => {
@@ -235,7 +218,6 @@ function populateSingleScorerControls(info) {
     sel.innerHTML = options.map((opt) => `<option value="${opt}">${opt}</option>`).join("");
   });
 
-  // Sync optimal threshold & default ROI assumptions from config
   const optT = info.optimal_profit_threshold ?? 0.055;
   const roiDef = info.default_roi_assumptions || {};
   document.getElementById("s-threshold").value = optT;
@@ -245,7 +227,6 @@ function populateSingleScorerControls(info) {
   document.getElementById("b-call-cost").value = roiDef.call_cost ?? 5;
   document.getElementById("b-conv-value").value = roiDef.revenue_per_conversion ?? 120;
 
-  // Render persona preset buttons
   const presets = info.customer_presets || {};
   const presetBox = document.getElementById("preset-buttons");
   const pillStyles = {
@@ -271,7 +252,6 @@ function populateSingleScorerControls(info) {
     });
   });
 
-  // Apply default preset silently & run initial prediction so panel isn't empty
   const firstKey = Object.keys(presets)[0];
   if (firstKey) {
     applyPreset(presets[firstKey].features);
@@ -339,7 +319,6 @@ async function submitSinglePrediction() {
 }
 
 function renderSingleResult(data) {
-  // Animate semicircular gauge (arc length = pi * 90 = 282.74)
   const arcLen = 282.74;
   const prob = Math.max(0, Math.min(1, data.probability));
   const arc = document.getElementById("gauge-arc");
@@ -347,12 +326,10 @@ function renderSingleResult(data) {
   arc.style.stroke = data.priority_tier === "High" ? "#059669" : data.priority_tier === "Medium" ? "#d97706" : "#64748b";
   document.getElementById("gauge-pct-text").textContent = `${data.probability_pct.toFixed(1)}%`;
 
-  // Priority badge
   const badge = document.getElementById("res-tier-badge");
   badge.textContent = `${data.priority_tier} Priority`;
   badge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${tierBadgeClass(data.priority_tier)}`;
 
-  // Action banner
   const banner = document.getElementById("res-action-banner");
   banner.textContent = data.recommended_action;
   if (data.should_call && data.priority_tier === "High") {
@@ -363,13 +340,11 @@ function renderSingleResult(data) {
     banner.className = "mt-2 rounded-lg p-3 text-center text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-200";
   }
 
-  // EV & Cutoff
   const evEl = document.getElementById("res-ev-profit");
   evEl.textContent = fmtSignedUSD(data.expected_profit, 2);
   evEl.className = `mt-1 text-xl font-bold tabular-nums ${data.expected_profit >= 0 ? "text-emerald-700" : "text-rose-600"}`;
   document.getElementById("res-threshold").textContent = `${(data.threshold_used * 100).toFixed(1)}%`;
 
-  // Local SHAP drivers
   const list = document.getElementById("local-drivers-list");
   const drivers = data.top_drivers || [];
   const maxAbs = Math.max(...drivers.map((d) => Math.abs(d.impact)), 0.05);
@@ -399,9 +374,6 @@ function renderSingleResult(data) {
     .join("");
 }
 
-// =========================================================================
-// TAB 3: BATCH CALL LIST PRIORITIZER
-// =========================================================================
 function initBatchControls() {
   const dropzone = document.getElementById("csv-dropzone");
   const fileInput = document.getElementById("csv-file-input");
@@ -584,9 +556,6 @@ function exportPrioritizedCsv() {
   URL.revokeObjectURL(url);
 }
 
-// =========================================================================
-// TAB 4: INTERACTIVE ROI & THRESHOLD SIMULATOR
-// =========================================================================
 function initRoiSimulator() {
   const sliders = ["sl-cost", "sl-rev", "sl-thresh", "sl-cap"];
   sliders.forEach((id) => {
@@ -707,7 +676,6 @@ function renderRoiCharts(sim) {
   const profits = curve.map((pt) => pt.net_profit);
   const baseLine = curve.map(() => sim.call_all_baseline.net_profit);
 
-  // Highlight closest point to active threshold
   const selT = sim.selected_strategy.threshold;
   let closestIdx = 0;
   let minDiff = Infinity;
@@ -779,7 +747,6 @@ function renderRoiCharts(sim) {
     },
   });
 
-  // Chart 2: Cumulative Gains vs Random
   const capCurve = sim.capacity_curve || [];
   const capLabels = ["0%", ...capCurve.map((c) => `${c.capacity_pct}%`)];
   const modelGains = [0, ...capCurve.map((c) => c.conversions_captured_pct)];
@@ -836,9 +803,6 @@ function renderRoiCharts(sim) {
   });
 }
 
-// =========================================================================
-// BOOTSTRAP
-// =========================================================================
 document.addEventListener("DOMContentLoaded", async () => {
   initNavigation();
   initFigureFilters();

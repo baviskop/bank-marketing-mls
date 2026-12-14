@@ -1,5 +1,3 @@
-"""Production inference engine: calibrated scoring, priority tiering, ROI sim & local SHAP drivers."""
-
 from __future__ import annotations
 
 import io
@@ -34,7 +32,6 @@ from src.evaluate import simulate_roi_curve
 
 logger = logging.getLogger(__name__)
 
-# Friendly labels for aggregated raw/domain driver groups
 DRIVER_LABELS: dict[str, str] = {
     "age": "Customer Age",
     "job": "Occupation",
@@ -59,7 +56,6 @@ DRIVER_LABELS: dict[str, str] = {
 
 
 def _map_transformed_to_raw_group(transformed_name: str) -> str:
-    """Map an engineered or one-hot transformed feature name back to its logical raw feature."""
     if transformed_name in ("age", "is_youth_or_senior"):
         return "age"
     if transformed_name in ("campaign", "campaign_log1p"):
@@ -78,7 +74,6 @@ def _map_transformed_to_raw_group(transformed_name: str) -> str:
 
 
 def _format_customer_feature_value(raw_key: str, row_dict: dict[str, Any]) -> str:
-    """Render a clean human-readable display string for a customer's feature value."""
     val = row_dict.get(raw_key)
     if raw_key == "pdays":
         try:
@@ -92,7 +87,6 @@ def _format_customer_feature_value(raw_key: str, row_dict: dict[str, Any]) -> st
 
 
 class BankMarketingPredictor:
-    """Loads calibrated sklearn pipeline and metadata to serve fast predictions & ROI simulations."""
 
     def __init__(
         self,
@@ -131,17 +125,14 @@ class BankMarketingPredictor:
             roi_cfg.get("medium_tier_threshold", DEFAULT_MEDIUM_TIER_THRESHOLD)
         )
 
-        # Cache holdout arrays for sub-10ms live ROI simulation
         preds = self.eval_summary.get("test_predictions", {})
         self._holdout_y_true = np.asarray(preds.get("y_true", []), dtype=np.int64)
         self._holdout_y_prob = np.asarray(preds.get("y_prob_calibrated", []), dtype=np.float64)
 
-        # Pre-initialize lightweight TreeExplainers for fast (<10ms) single-record local SHAP
         self._explainer_folds: list[tuple[Any, Any, list[str]]] = []
         self._init_local_explainers()
 
     def _init_local_explainers(self) -> None:
-        """Build cached SHAP TreeExplainers for each fold estimator inside the calibrated model."""
         fold_pipes = (
             [cc.estimator for cc in self.pipeline.calibrated_classifiers_]
             if hasattr(self.pipeline, "calibrated_classifiers_")
@@ -156,11 +147,10 @@ class BankMarketingPredictor:
                 ]
                 explainer = shap.TreeExplainer(clf)
                 self._explainer_folds.append((pre, explainer, f_names))
-            except Exception as exc:  # pragma: no cover - fallback for non-tree models
+            except Exception as exc:
                 logger.warning("Skipping TreeExplainer init for fold: %s", exc)
 
     def assign_priority_tier(self, probability: float) -> str:
-        """Classify calibrated subscription probability into High / Medium / Low call priority."""
         if probability >= self.high_tier_threshold:
             return "High"
         if probability >= self.medium_tier_threshold:
@@ -168,7 +158,6 @@ class BankMarketingPredictor:
         return "Low"
 
     def recommend_action(self, probability: float, threshold: float) -> str:
-        """Return clear business action string aligned with threshold and priority tier."""
         if probability >= max(threshold, self.high_tier_threshold):
             return "Call Now — High Priority"
         if probability >= threshold:
@@ -180,10 +169,6 @@ class BankMarketingPredictor:
         X_single: pd.DataFrame,
         top_k: int = 6,
     ) -> list[dict[str, Any]]:
-        """
-        Compute aggregated local SHAP contributions for a single customer row,
-        mapped back to human-readable raw business features.
-        """
         if not self._explainer_folds:
             return []
 
@@ -235,7 +220,6 @@ class BankMarketingPredictor:
         revenue_per_conversion: Optional[float] = None,
         top_k_drivers: int = 6,
     ) -> dict[str, Any]:
-        """Score a single customer, compute expected profit, tier, and local SHAP drivers."""
         for leak_col in LEAKAGE_COLUMNS:
             if leak_col in features:
                 raise ValueError(
@@ -275,7 +259,6 @@ class BankMarketingPredictor:
         customer_ids: Optional[list[str]] = None,
         warnings: Optional[list[str]] = None,
     ) -> dict[str, Any]:
-        """Score a batch DataFrame, rank leads descending by probability, and summarize campaign KPIs."""
         if records_df.empty:
             raise ValueError("Batch input contains zero customer rows.")
 
@@ -326,7 +309,6 @@ class BankMarketingPredictor:
                 }
             )
 
-        # Rank call queue highest probability first
         rows.sort(key=lambda r: float(r["probability"]), reverse=True)
         for rank, r in enumerate(rows, start=1):
             r["rank"] = rank
@@ -374,7 +356,6 @@ class BankMarketingPredictor:
         threshold: Optional[float] = None,
         capacity_pct: float = 100.0,
     ) -> dict[str, Any]:
-        """Run real-time ROI & capacity simulation on saved calibrated holdout probabilities."""
         if len(self._holdout_y_true) == 0 or len(self._holdout_y_prob) == 0:
             raise RuntimeError("Holdout evaluation arrays missing in eval_summary.json.")
         sim = simulate_roi_curve(
@@ -389,7 +370,6 @@ class BankMarketingPredictor:
         return sim
 
     def get_model_info(self) -> dict[str, Any]:
-        """Return rich metadata, CV benchmark, holdout metrics, lift deciles, and presets."""
         return {
             "model_version": self.metadata.get("model_version", "1.0.0"),
             "trained_at_utc": self.metadata.get("trained_at_utc"),
@@ -420,10 +400,6 @@ class BankMarketingPredictor:
 
 
 def parse_uploaded_csv(raw_bytes: bytes) -> tuple[pd.DataFrame, Optional[list[str]], list[str]]:
-    """
-    Parse an uploaded CSV file (auto-detecting `;` vs `,`), safely strip any post-call
-    leakage columns (`duration`) or target (`y`) with explicit warnings, and validate schema.
-    """
     if not raw_bytes or not raw_bytes.strip():
         raise ValueError("Uploaded CSV file is empty.")
 
@@ -470,5 +446,4 @@ def parse_uploaded_csv(raw_bytes: bytes) -> tuple[pd.DataFrame, Optional[list[st
 
 @lru_cache(maxsize=1)
 def get_predictor() -> BankMarketingPredictor:
-    """Return cached singleton BankMarketingPredictor instance."""
     return BankMarketingPredictor()

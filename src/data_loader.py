@@ -1,5 +1,3 @@
-"""Safe dataset ingestion, schema validation, deduplication, and leakage removal."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -26,7 +24,6 @@ from src.config import (
 
 @dataclass(frozen=True)
 class DataLoadAudit:
-    """Audit trail emitted whenever the raw dataset is loaded and cleaned."""
 
     raw_rows: int
     raw_cols: int
@@ -40,7 +37,6 @@ class DataLoadAudit:
 
 
 def load_raw_dataset(path: Path = RAW_DATA_PATH) -> pd.DataFrame:
-    """Load bank-additional-full.csv with strict semicolon delimiter and schema verification."""
     if not path.exists():
         raise FileNotFoundError(f"Dataset file not found at: {path}")
 
@@ -79,36 +75,21 @@ def load_raw_dataset(path: Path = RAW_DATA_PATH) -> pd.DataFrame:
 def prepare_modeling_dataset(
     path: Path = RAW_DATA_PATH,
 ) -> Tuple[pd.DataFrame, pd.Series, DataLoadAudit]:
-    """
-    Load raw dataset, remove exact duplicate rows, drop leakage columns (`duration`),
-    and encode target `y` as binary int (yes=1, no=0).
-
-    Returns:
-        X: Pre-call feature DataFrame strictly excluding `duration` and `y`.
-        y: Binary Series (0/1) aligned with X.
-        audit: DataLoadAudit summarizing row counts and cleaning operations.
-    """
     raw_df = load_raw_dataset(path)
     raw_rows, raw_cols = raw_df.shape
 
-    # Step 1: Remove exact duplicate records across all raw columns BEFORE splitting.
     dedup_df = raw_df.drop_duplicates(keep="first").reset_index(drop=True)
     exact_duplicates_removed = raw_rows - len(dedup_df)
 
-    # Step 2: Drop post-call leakage column(s) strictly prior to feature engineering.
     dropped_leakage = [c for c in LEAKAGE_COLUMNS if c in dedup_df.columns]
     clean_df = dedup_df.drop(columns=dropped_leakage)
 
-    # Track how many distinct customers share identical pre-call features + target
-    # (kept intentionally because different real contacts can share demographic/macro profiles).
     post_leakage_collisions = int(clean_df.duplicated().sum())
 
-    # Step 3: Separate features and binary target.
     X = clean_df[RAW_FEATURE_COLUMNS].copy()
     y = (clean_df[TARGET_COLUMN] == "yes").astype(np.int64)
     y.name = TARGET_COLUMN
 
-    # Hard assertion guarding against leakage.
     for leak_col in LEAKAGE_COLUMNS:
         assert leak_col not in X.columns, f"CRITICAL LEAKAGE: '{leak_col}' remained in X!"
 
@@ -134,7 +115,6 @@ def stratified_train_test_split(
     test_size: float = TEST_SIZE,
     random_state: int = RANDOM_STATE,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """Create reproducible stratified train/test split with reset indices."""
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
@@ -155,10 +135,6 @@ def chronological_train_test_split(
     y: pd.Series,
     test_size: float = TEST_SIZE,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """
-    Create out-of-time diagnostic split preserving original chronological row order
-    (May 2008 -> Nov 2010) to measure robustness under macroeconomic regime shifts.
-    """
     split_idx = int(len(X) * (1.0 - test_size))
     return (
         X.iloc[:split_idx].reset_index(drop=True),

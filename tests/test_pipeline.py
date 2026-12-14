@@ -1,5 +1,3 @@
-"""Unit and integrity tests for data loading, leakage prevention, feature engineering, and saved model."""
-
 from __future__ import annotations
 
 import json
@@ -58,7 +56,6 @@ def test_pdays_sentinel_and_unknown_category_handling() -> None:
     fe = DomainFeatureEngineer()
     out = fe.fit_transform(df)
 
-    # Raw sentinel pdays must not leak through
     assert "pdays" not in out.columns
     assert out.loc[0, "was_previously_contacted"] == 0
     assert out.loc[0, "pdays_recency_score"] == 0.0
@@ -68,7 +65,6 @@ def test_pdays_sentinel_and_unknown_category_handling() -> None:
     assert np.isclose(out.loc[1, "pdays_recency_score"], 1.0 / 5.0)
     assert out.loc[1, "pdays_bin"] == "0_5d"
 
-    # Explicit "unknown" preserved as a valid categorical level
     assert out.loc[0, "default"] == "unknown"
 
 
@@ -79,7 +75,6 @@ def test_preprocessing_pipeline_handles_unseen_categories_cleanly() -> None:
     prep = build_preprocessing_pipeline(scale_numeric=True)
     prep.fit(X_train.iloc[:500])
 
-    # Inject an unseen category at inference time -> OHE must ignore without crashing
     X_edge = X_test.iloc[:5].copy()
     X_edge.loc[0, "job"] = "unseen_role_xyz"
     transformed = prep.transform(X_edge)
@@ -96,7 +91,6 @@ def test_saved_calibrated_model_bounds_and_zero_leakage() -> None:
     metadata = json.loads(MODEL_METADATA_PATH.read_text(encoding="utf-8"))
     eval_summary = json.loads(EVAL_SUMMARY_PATH.read_text(encoding="utf-8"))
 
-    # Confirm no leakage column entered fitted pipeline
     base_pipe = (
         model.calibrated_classifiers_[0].estimator
         if hasattr(model, "calibrated_classifiers_")
@@ -111,7 +105,6 @@ def test_saved_calibrated_model_bounds_and_zero_leakage() -> None:
     assert not any("duration" in f for f in f_names)
     assert "pdays" not in f_names
 
-    # Predict across holdout subset: verify bounds [0, 1] and non-degenerate ranking
     X, y, _ = prepare_modeling_dataset()
     _, X_test, _, _ = stratified_train_test_split(X, y)
     probs = model.predict_proba(X_test.iloc[:200])[:, 1]
@@ -121,12 +114,11 @@ def test_saved_calibrated_model_bounds_and_zero_leakage() -> None:
     assert float(probs.max()) <= 1.0
     assert float(probs.std()) > 0.05
 
-    # Verify realistic honest calibrated performance metrics
     cal_m = eval_summary["holdout_metrics"]["calibrated_champion"]
     assert 0.40 <= cal_m["pr_auc"] <= 0.65
     assert 0.75 <= cal_m["roc_auc"] <= 0.88
     assert cal_m["brier_score"] < 0.09
-    assert metadata["calibration_method"] in {"sigmoid", "isotonic", "uncalibrated"}
+    assert metadata["calibration_method"] in {"sigmoid", "uncalibrated"}
 
 
 def test_predictor_persona_ordering_and_local_drivers() -> None:
